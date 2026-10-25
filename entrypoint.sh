@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+
+# ── WireGuard tunnel ───────────────────────────────────────────────
+if [ -n "${WG_PRIVATE_KEY:-}" ] && [ -n "${WG_PEER_PUBLIC_KEY:-}" ] && [ -n "${WG_PEER_ENDPOINT:-}" ]; then
+    echo "Configuring WireGuard tunnel..."
+
+    sed \
+        -e "s|__WG_PRIVATE_KEY__|${WG_PRIVATE_KEY}|g" \
+        -e "s|__WG_ADDRESS__|${WG_ADDRESS:-192.168.0.250/32}|g" \
+        -e "s|__WG_PEER_PUBLIC_KEY__|${WG_PEER_PUBLIC_KEY}|g" \
+        -e "s|__WG_PEER_ALLOWEDIPS__|${WG_PEER_ALLOWEDIPS:-192.168.0.42/32}|g" \
+        -e "s|__WG_PEER_ENDPOINT__|${WG_PEER_ENDPOINT}|g" \
+        -e "s|__WG_PEER_PERSISTENT_KEEPALIVE__|${WG_PEER_PERSISTENT_KEEPALIVE:-25}|g" \
+        /etc/wireguard/wg0.conf.template > /etc/wireguard/wg0.conf
+    chmod 600 /etc/wireguard/wg0.conf
+
+    wg-quick up wg0
+    # Keep the docker bridge subnet on eth0: a full-tunnel WireGuard (table
+    # 51820) would otherwise route replies to the bridge gateway (docker-proxy's
+    # local end for host-mapped ports) via wg0 and drop them.
+    BRIDGE_NET=$(ip -4 route show table main | awk '/scope link/ {print $1; exit}')
+    [ -n "$BRIDGE_NET" ] && ip route replace ${BRIDGE_NET} dev eth0 table 51820 2>/dev/null || true
+
+    echo "WireGuard tunnel established"
+    wg show
+else
+    echo "WireGuard: skipping (missing env vars)"
+fi
+
+# ── Start SearXNG (official entrypoint: volume setup, ownership, granian) ──
+exec /usr/local/searxng/entrypoint.sh

@@ -1,0 +1,17 @@
+# SearXNG settings — merged on top of the built-in defaults via
+# use_default_settings. Full reference: https://docs.searxng.org/admin/settings/
+use_default_settings: true
+
+
+server:
+  secret_key: "95a6ef03ff116b0039028cea7d06a68083042ef7377e60ea"
+
+search:
+  # JSON output for /search?format=json — used by the MCP server
+  formats:
+    - html
+    - json
+
+branding:
+  title: "Find"
+  description: "Self-hosted metasearch"

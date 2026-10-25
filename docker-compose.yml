@@ -1,0 +1,32 @@
+services:
+  find:
+    build: .
+    container_name: find
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      - net.ipv4.conf.all.src_valid_mark=1
+    ports:
+      - "${FIND_PORT:-8400}:8080"
+    env_file:
+      - .env
+    volumes:
+      # Config + persistent data live in this project (docs.searxng.org/admin/installation-docker.html)
+      - ./searxng/config/:/etc/searxng/
+      - ./searxng/data/:/var/cache/searxng/
+
+  mcp:
+    # MCP bridge for the SearXNG JSON API (aicrafted/searxng-mcp), local only.
+    image: ghcr.io/aicrafted/searxng-mcp:latest
+    container_name: find-mcp
+    restart: unless-stopped
+    depends_on:
+      - find
+    environment:
+      - SEARXNG_URL=http://find:8080
+      - MCP_HOST=0.0.0.0
+      - MCP_PORT=32123
+      - MCP_TRANSPORT=http
+    ports:
+      - "127.0.0.1:32123:32123"
